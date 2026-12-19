@@ -1,0 +1,62 @@
+x-app: &app
+  image: kafka-streams-analytics:local
+  build: .
+  environment:
+    BOOTSTRAP_SERVERS: kafka:9092
+    STATE_DIR: /state
+
+services:
+  kafka:
+    image: apache/kafka:3.9.2
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_OFFSETS_TOPIC_NUM_PARTITIONS: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_NUM_PARTITIONS: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+    volumes:
+      - broker:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:9092", "--list"]
+      interval: 3s
+      timeout: 10s
+      retries: 20
+
+  init:
+    <<: *app
+    command: ["init"]
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  streams:
+    <<: *app
+    volumes:
+      - streams-state:/state
+    stop_grace_period: 25s
+    depends_on:
+      init:
+        condition: service_completed_successfully
+
+  generator:
+    <<: *app
+    profiles: [tools]
+    command: ["demo"]
+    depends_on:
+      streams:
+        condition: service_started
+
+volumes:
+  broker:
+  streams-state:

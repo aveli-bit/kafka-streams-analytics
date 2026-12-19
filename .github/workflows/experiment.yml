@@ -1,0 +1,47 @@
+name: Kafka Streams analytics experiment
+on:
+  push:
+    paths:
+      - 'src/**'
+      - 'pom.xml'
+      - 'Dockerfile'
+      - 'docker-compose.yml'
+      - 'experiment.sh'
+      - '.github/workflows/experiment.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      COMPOSE_PROJECT_NAME: kafka-streams-ci
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check window aggregates and join
+        shell: bash
+        run: |
+          set -o pipefail
+          bash experiment.sh 2>&1 | tee /tmp/analytics-results.txt
+      - name: Check recovery from an empty state directory
+        shell: bash
+        run: |
+          set -o pipefail
+          base=$(sed -n 's/^base_event_time=//p' /tmp/analytics-results.txt)
+          test -n "$base"
+          docker compose stop streams
+          docker compose run -d --no-deps -e STATE_DIR=/tmp/empty-restore streams
+          docker compose run --rm -T --no-deps generator recover-check "$base" | tee -a /tmp/analytics-results.txt
+      - name: Save output
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: experiment
+          path: /tmp/analytics-results.txt
+      - if: failure()
+        run: docker compose logs --no-color --tail=80
+      - if: always()
+        run: docker compose down -v --remove-orphans
