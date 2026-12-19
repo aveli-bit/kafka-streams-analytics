@@ -5,6 +5,7 @@ on:
       - 'src/**'
       - 'pom.xml'
       - 'Dockerfile'
+      - 'docker-maven-settings.xml'
       - 'docker-compose.yml'
       - 'experiment.sh'
       - '.github/workflows/experiment.yml'
