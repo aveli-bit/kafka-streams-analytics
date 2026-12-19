@@ -22,6 +22,8 @@ cd kafka-streams-analytics
 bash experiment.sh
 ```
 
+Этот сценарий и восстановление с пустым локальным каталогом прошли на Linux. [Успешный прогон Docker Compose в GitHub Actions](https://github.com/aveli-bit/kafka-streams-analytics/actions/runs/50523078112)
+
 Те же шаги вручную на свежем Compose-проекте:
 
 ```bash
